@@ -3,8 +3,8 @@
 An infrastructure-independent, peer-to-peer wireless text messaging network built on **ESP32** microcontrollers and Espressif's **ESP-NOW** protocol. Designed to operate without Wi-Fi routers, cellular towers, or internet access, the system progresses from static MAC-based multi-hop forwarding to dynamic neighbor discovery (`HELLO`), on-demand route establishment (`RREQ`/`RREP`), end-to-end reliable delivery (`ACK`/retransmission/duplicate filtering), and physical **4x4 matrix keypad** multi-tap text entry.
 
 > **Academic Minor Project** — Department of Information and Communication Technology, School of Technology, Pandit Deendayal Energy University (PDEU), Gandhinagar (AY 2026–2027)  
-> **Authors:** Mihir Aadki & Hemang Shreemali | **Guide:** Dr. Kirti Kant Sharma  
-> **Full Documentation:** [Project Report (PDF)](docs/Project_Report.pdf)
+> **Authors:** Hemang Shreemali & Mihir Aadki | **Guide:** Dr. Kirti Kant Sharma  
+> **Documentation:** [Project Report (PDF)](docs/Project_Report.pdf) · [Report Summary (MD)](docs/project_report.md) · [Protocol Spec](docs/protocol.md)
 
 ---
 
@@ -52,41 +52,49 @@ Standard digital messaging depends on centralized routers, base stations, or clo
 
 ### Software & Libraries
 
-- **IDE:** Arduino IDE `2.3.10`
-- **Core / Wireless:** ESP32 Arduino Core (`WiFi.h`, `esp_now.h`, `esp_wifi.h`)
-- **RTOS Concurrency:** FreeRTOS queues (`QueueHandle_t`, `xQueueCreate`, `xQueueSend`, `xQueueReceive`) decoupling ESP-NOW ISR receive callbacks from `loop()` packet processing
-- **Input Scanning:** `Keypad.h` (Arduino Keypad library)
+- **IDEs / Toolchains:** Arduino IDE `2.3.10` and PlatformIO ([`platformio.ini`](platformio.ini))
+- **Core / Wireless:** ESP32 Arduino Core (`WiFi.h`, `esp_now.h`, `esp_wifi.h`, compatible with IDF v4 & v5)
+- **RTOS Concurrency:** FreeRTOS queues (`QueueHandle_t`, `xQueueCreate`, `xQueueSend`, `xQueueReceive`) decoupling ESP-NOW receive callbacks from `loop()` packet processing
+- **Input Scanning:** `Keypad.h` (Arduino Keypad library; required only when `ENABLE_KEYPAD == 1`)
 
 ---
 
 ## Development Phases & Repository Structure
 
-The codebase evolved iteratively across four major firmware milestones (note that internal serial banners reflect earlier sub-phase numbering from development logs):
+All firmware sketches are organized inside [`firmware/`](firmware/). The four original phase-by-phase sketches are preserved alongside the unified modular firmware ([`firmware/esp32_multihop_mesh/`](firmware/esp32_multihop_mesh/)):
 
-| Report Phase | Repository Sketch Folder | Internal Code / Review Milestone | Key Implemented Capabilities |
+| Phase / Version | Firmware Folder | Milestone | Key Implemented Capabilities |
 | :--- | :--- | :--- | :--- |
-| **Phase 1** | [`Static_Routing_Multihop_Messaging/`](Static_Routing_Multihop_Messaging/Static_Routing_Multihop_Messaging.ino) | Phase 4 (Progress Review) | Hardcoded MAC addresses (`NODE_01 <-> NODE_02 <-> NODE_03`), static next-hop forwarding, `DATA`/`ACK` packets, `TTL = 5`, `1200 ms` ACK timeout, `3` retries, circular duplicate cache |
-| **Phase 2** | [`Dynamic_Node_Discovery_and_Routing/`](Dynamic_Node_Discovery_and_Routing/Dynamic_Node_Discovery_and_Routing.ino) | `PHASE 5.3 - RREP` | Broadcast `HELLO` discovery (`2000 ms` interval, `6000 ms` timeout), `RREQ` flooding with duplicate suppression, unicast `RREP` along reverse paths, forward & reverse routing tables |
-| **Phase 3** | [`Reliable_Multihop_Messaging_between_nodes/`](Reliable_Multihop_Messaging_between_nodes/Reliable_Multihop_Messaging_between_nodes.ino) | `PHASE 5.5 - RELIABLE DATA ROUTING` | Combines Phase 2 dynamic routing with reliable multi-hop `DATA` (`119`-char payload) & end-to-end `ACK` over reverse routes, `1500 ms` timeout, `3` retries, duplicate re-ACKing |
-| **Phase 4** | [`Reliable_Multihop_Messaging_between_nodes_with_keypad_integrated/`](Reliable_Multihop_Messaging_between_nodes_with_keypad_integrated/Reliable_Multihop_Messaging_between_nodes_with_keypad_integrated.ino) | `PHASE 6 - KEYPAD MESSAGE COMPOSITION` | Adds 4x4 matrix keypad multi-tap text entry (`750 ms` commit timeout, `35 ms` debounce) on `NODE_01` and `NODE_03` with automatic `DISCOVER` on destination selection |
+| **Phase 1** | [`firmware/Static_Routing_Multihop_Messaging/`](firmware/Static_Routing_Multihop_Messaging/Static_Routing_Multihop_Messaging.ino) | Static Routing | Hardcoded MAC addresses (`NODE_01 <-> NODE_02 <-> NODE_03`), static next-hop forwarding, `DATA`/`ACK` packets, `TTL = 5`, `1200 ms` ACK timeout, `3` retries, circular duplicate cache |
+| **Phase 2** | [`firmware/Dynamic_Node_Discovery_and_Routing/`](firmware/Dynamic_Node_Discovery_and_Routing/Dynamic_Node_Discovery_and_Routing.ino) | Dynamic Discovery (`PHASE 5.3 - RREP`) | Broadcast `HELLO` discovery (`2000 ms` interval, `6000 ms` timeout), `RREQ` flooding with duplicate suppression, unicast `RREP` along reverse paths, forward & reverse routing tables |
+| **Phase 3** | [`firmware/Reliable_Multihop_Messaging_between_nodes/`](firmware/Reliable_Multihop_Messaging_between_nodes/Reliable_Multihop_Messaging_between_nodes.ino) | Dynamic Messaging (`PHASE 5.5`) | Combines Phase 2 dynamic routing with reliable multi-hop `DATA` (`119`-char payload) & end-to-end `ACK` over reverse routes, `1500 ms` timeout, `3` retries, duplicate re-ACKing |
+| **Phase 4** | [`firmware/Reliable_Multihop_Messaging_between_nodes_with_keypad_integrated/`](firmware/Reliable_Multihop_Messaging_between_nodes_with_keypad_integrated/Reliable_Multihop_Messaging_between_nodes_with_keypad_integrated.ino) | Keypad Integrated (`PHASE 6`) | Adds 4x4 matrix keypad multi-tap text entry (`750 ms` commit timeout, `35 ms` debounce) on `NODE_01` and `NODE_03` with automatic `DISCOVER` on destination selection |
+| **Unified (Recommended)** | [`firmware/esp32_multihop_mesh/`](firmware/esp32_multihop_mesh/esp32_multihop_mesh.ino) | Modular Production Firmware | Single configurable codebase (`ENABLE_KEYPAD`, `NODE_ID`), auto-discovery on `SEND`, stale multi-hop route cleanup, oldest-slot cache eviction, non-blocking CLI (`STATUS`, `CLEAR`, `HELP`), PlatformIO support |
 
 ```text
 ESP32-ESP-NOW_Multihop-Messaging/
-├── Static_Routing_Multihop_Messaging/
-│   └── Static_Routing_Multihop_Messaging.ino
-├── Dynamic_Node_Discovery_and_Routing/
-│   └── Dynamic_Node_Discovery_and_Routing.ino
-├── Reliable_Multihop_Messaging_between_nodes/
-│   └── Reliable_Multihop_Messaging_between_nodes.ino
-├── Reliable_Multihop_Messaging_between_nodes_with_keypad_integrated/
-│   └── Reliable_Multihop_Messaging_between_nodes_with_keypad_integrated.ino
+├── firmware/
+│   ├── esp32_multihop_mesh/                                          # Unified modular firmware (recommended)
+│   │   ├── esp32_multihop_mesh.ino
+│   │   ├── config.h / protocol.h
+│   │   ├── routing.h / routing.cpp
+│   │   ├── mesh_node.h / mesh_node.cpp
+│   │   ├── keypad_ui.h / keypad_ui.cpp
+│   │   └── serial_cli.h / serial_cli.cpp
+│   ├── Static_Routing_Multihop_Messaging/                            # Phase 1 standalone sketch
+│   ├── Dynamic_Node_Discovery_and_Routing/                           # Phase 2 standalone sketch
+│   ├── Reliable_Multihop_Messaging_between_nodes/                    # Phase 3 standalone sketch
+│   └── Reliable_Multihop_Messaging_between_nodes_with_keypad_integrated/ # Phase 4 standalone sketch
 ├── assets/
 │   ├── architecture/
 │   ├── circuits/
 │   ├── hardware/
 │   └── results/
 ├── docs/
-│   └── Project_Report.pdf
+│   ├── Project_Report.pdf
+│   ├── project_report.md
+│   └── protocol.md
+├── platformio.ini
 ├── .gitignore
 └── README.md
 ```
@@ -145,6 +153,9 @@ In Phases 2–4, all ESP32s operate on `WIFI_CHANNEL = 1` with packed (`#pragma 
 | **Rows (R1–R4)** | `GPIO 13`, `GPIO 12`, `GPIO 14`, `GPIO 27` |
 | **Columns (C1–C4)** | `GPIO 26`, `GPIO 25`, `GPIO 33`, `GPIO 32` |
 
+> [!WARNING]
+> **`GPIO 12` (`MTDI`) is an ESP32 strapping pin.** Ensure no key connected to Row 2 (`GPIO 12`) is held down during power-on or reset.
+
 <p align="center">
   <img src="assets/circuits/keypad_esp32_wiring_diagram.png" alt="4x4 Keypad to ESP32 Wiring Diagram" width="640"/>
 </p>
@@ -169,31 +180,37 @@ In Phases 2–4, all ESP32s operate on `WIFI_CHANNEL = 1` with packed (`#pragma 
 
 ## Getting Started & Flashing Guide
 
-### 1. Prerequisites
+### Option A: PlatformIO (Recommended — Unified Firmware)
+
+[`platformio.ini`](platformio.ini) defines ready-to-flash environments for all three nodes without editing source files:
+
+```bash
+pio run -e node_01 -t upload        # NODE_01 (with keypad)
+pio run -e node_02_relay -t upload  # NODE_02 (headless relay)
+pio run -e node_03 -t upload        # NODE_03 (with keypad)
+pio device monitor                  # Serial Monitor at 115200 baud
+```
+
+### Option B: Arduino IDE
 
 1. Install **Arduino IDE** (tested on `2.3.10`) with the **ESP32 board package** (`ESP32 Dev Module`).
-2. Install the **Keypad** library (by Mark Stanley, Alexander Brevig) via Arduino Library Manager for Phase 4.
-
-### 2. Flash Each Node
-
-Each sketch folder matches its primary `.ino` filename for direct Arduino IDE compatibility:
-
-1. Open the desired sketch in Arduino IDE (recommended final version: [`Reliable_Multihop_Messaging_between_nodes_with_keypad_integrated.ino`](Reliable_Multihop_Messaging_between_nodes_with_keypad_integrated/Reliable_Multihop_Messaging_between_nodes_with_keypad_integrated.ino)).
-2. Update `#define NODE_ID` at the top of the sketch before flashing each board:
-   - Board 1: `#define NODE_ID "NODE_01"`
-   - Board 2: `#define NODE_ID "NODE_02"`
-   - Board 3: `#define NODE_ID "NODE_03"`
+2. Install the **Keypad** library (by Mark Stanley, Alexander Brevig) via Arduino Library Manager (only needed when `ENABLE_KEYPAD` is `1`).
+3. Open [`firmware/esp32_multihop_mesh/esp32_multihop_mesh.ino`](firmware/esp32_multihop_mesh/esp32_multihop_mesh.ino) (or any standalone phase sketch under `firmware/`).
+4. In [`firmware/esp32_multihop_mesh/config.h`](firmware/esp32_multihop_mesh/config.h), set `NODE_ID` (`"NODE_01"`, `"NODE_02"`, `"NODE_03"`) and `ENABLE_KEYPAD` (`1` or `0`) per board.
    *(Note: In Phase 1 static routing, also verify `MAC_NODE_01`, `MAC_NODE_02`, and `MAC_NODE_03` match your physical ESP32 STA MAC addresses.)*
-3. Select **ESP32 Dev Module**, upload to all three boards, and open Serial Monitor at **`115200` baud** (`Newline` line ending).
+5. Select **ESP32 Dev Module**, upload to all three boards, and open Serial Monitor at **`115200` baud** (`Newline` line ending).
 
-### 3. Serial Monitor Commands (Phases 3 & 4)
+### Serial Monitor Commands
 
 ```text
 NEIGHBORS            # List active 1-hop neighbors and MAC addresses
 DISCOVER NODE_03     # Broadcast RREQ to establish a route to NODE_03
 ROUTES               # Print forward routing table (destination, next hop, hop count, MAC)
 REVERSE              # Print reverse routing table (source, next hop, hop count)
-SEND NODE_03:Hello   # Transmit a message over the discovered route (Phase 3 & 4)
+SEND NODE_03:Hello   # Transmit a message (unified firmware auto-discovers if no route is cached)
+STATUS               # Print node info, uptime, free heap, and packet counters (unified firmware)
+CLEAR                # Clear cached forward and reverse routes (unified firmware)
+HELP                 # Print CLI command summary (unified firmware)
 ```
 
 *(Phase 1 uses `<NODE_ID>:<message>`, e.g., `NODE_03:Hello`; Phase 2 supports `DISCOVER`, `ROUTES`, `REVERSE`, and `NEIGHBORS`.)*
