@@ -1,0 +1,26 @@
+# Arduino IDE / Build Artifacts
+*.bin
+*.elf
+*.hex
+*.eep
+*.map
+*.lst
+*.sym
+*.lss
+build/
+.pio/
+.vscode/
+
+# OS & Editor Files
+.DS_Store
+Thumbs.db
+desktop.ini
+*.swp
+*.swo
+*~
+
+# Python / Temporary
+__pycache__/
+*.pyc
+.venv/
+venv/
